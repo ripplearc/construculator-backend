@@ -128,6 +128,16 @@ CREATE TYPE "public"."markup_value_type_enum" AS ENUM (
 ALTER TYPE "public"."markup_value_type_enum" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."estimate_detail_level_enum" AS ENUM (
+    'detailed',
+    'summary',
+    'quantities'
+);
+
+
+ALTER TYPE "public"."estimate_detail_level_enum" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."membership_status_enum" AS ENUM (
     'invited',
     'joined',
