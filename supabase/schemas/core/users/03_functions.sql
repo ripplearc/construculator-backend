@@ -95,3 +95,45 @@ REVOKE EXECUTE ON FUNCTION "public"."ensure_my_company"() FROM PUBLIC, "anon";
 GRANT EXECUTE ON FUNCTION "public"."ensure_my_company"() TO "authenticated";
 
 COMMENT ON FUNCTION "public"."ensure_my_company"() IS 'Returns the caller''s company id, creating a personal company with an Admin company_users row first if the caller has none. Safe to call twice: the second call returns the same company. Returns NULL if the caller has no users row yet. The caller is found through auth.uid() and users.credential_id.';
+
+
+-- Merge User Preference
+-- Sets one top-level key of the caller's users.user_preferences and leaves
+-- every other key as the server holds it. Runs as the caller (SECURITY
+-- INVOKER), so the users_owner_full_access policy limits it to the caller's
+-- own row. Returns the updated row, or no row when the caller has no profile.
+
+CREATE OR REPLACE FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb")
+    RETURNS SETOF "public"."users"
+    LANGUAGE "plpgsql"
+    SECURITY INVOKER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF "p_key" IS NULL OR "btrim"("p_key") = '' THEN
+    RAISE EXCEPTION 'merge_user_preferences: key must not be empty'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF "p_value" IS NULL THEN
+    RAISE EXCEPTION 'merge_user_preferences: value must not be NULL'
+      USING ERRCODE = '22023';
+  END IF;
+
+  RETURN QUERY
+  UPDATE "public"."users"
+  SET "user_preferences" = "user_preferences" || "jsonb_build_object"("p_key", "p_value")
+  WHERE "credential_id" = "auth"."uid"()
+  RETURNING *;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb") OWNER TO "postgres";
+
+
+REVOKE EXECUTE ON FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb") FROM PUBLIC, "anon";
+GRANT EXECUTE ON FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb") TO "authenticated";
+
+
+COMMENT ON FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb") IS 'Sets one top-level key of the caller''s users.user_preferences and keeps every other key as stored, so a client holding an out-of-date copy of the profile cannot write old values back. Runs as the caller; users_owner_full_access limits it to the caller''s own row. Returns the updated row, or no row if the caller has no profile. Refuses an empty key or a NULL value with error 22023.';

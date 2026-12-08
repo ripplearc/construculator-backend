@@ -129,6 +129,23 @@ SELECT get_my_company_id();
 SELECT ensure_my_company();
 ```
 
+### `merge_user_preferences(p_key, p_value)`
+**Purpose**: Sets one top-level key of the caller's `users.user_preferences` and keeps every other key as the server holds it (CA-1224). The app saves the calculator settings through it, so a phone with an out-of-date copy of the profile cannot write another key's old value back.
+
+**Behavior**:
+- Runs `user_preferences = user_preferences || jsonb_build_object(p_key, p_value)` on the caller's own row, found through `auth.uid()` and `users.credential_id`. The old value of `p_key` is replaced whole, not merged deeper
+- Returns the updated `users` row, or no row if the caller has no profile
+- Refuses an empty or blank key, and a `NULL` value, with error `22023`
+
+**Security**:
+- `SECURITY INVOKER`, `search_path` set to `public`, so the `users_owner_full_access` policy limits it to the caller's own row
+- `EXECUTE` is revoked from `PUBLIC` and `anon`, and granted to `authenticated`
+
+**Example**:
+```sql
+SELECT * FROM merge_user_preferences('calculator', '{"system": "metric"}');
+```
+
 ### `create_personal_company(user_id, first_name)`
 **Purpose**: Creates one `companies` row and one Admin `company_users` row for the given user, and returns the company id. Called by the trigger below and by `ensure_my_company()`.
 - `SECURITY DEFINER`, `search_path` set to `public`. `EXECUTE` is revoked from `PUBLIC`, `anon` and `authenticated`
@@ -253,7 +270,10 @@ WHERE credential_id = auth.uid();
 
 ### Updating User Preferences
 ```sql
--- Merge new preferences with existing
+-- Merge one key into the existing preferences (what the app calls)
+SELECT * FROM merge_user_preferences('theme', '"dark"'::jsonb);
+
+-- Or merge by hand
 UPDATE users
 SET user_preferences = user_preferences || '{"theme": "dark"}'::jsonb
 WHERE credential_id = auth.uid();
@@ -353,6 +373,7 @@ See test files:
 - `supabase/tests/functions/check_email_exists_test.sql`
 - `supabase/tests/database/personal_company_trigger_test.sql`
 - `supabase/tests/database/ensure_my_company_test.sql`
+- `supabase/tests/database/merge_user_preferences_test.sql`
 
 ## Migration Notes
 
@@ -362,4 +383,5 @@ See test files:
 - RLS policies added in migration `20251218175536_RLS_07_users_table_rules.sql`
 - Personal company trigger, `get_my_company_id()`, `ON DELETE CASCADE` on `company_users.user_id` and the empty company trigger added in migration `20261004120000_48_personal_company_trigger.sql`
 - `ensure_my_company()` and `create_personal_company()` added in migration `20261014120000_54_ensure_my_company.sql`, which also moves the company creation out of the trigger function
+- `merge_user_preferences()` added in migration `20261208100000_65_merge_user_preferences.sql`
 - View created in migration `20251218175411_create_user_profile_view.sql`
