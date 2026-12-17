@@ -4,6 +4,7 @@
 -- Update Permission Guard
 -- Enforces column-level permissions and immutability rules for updates
 -- Migrated to JWT-based authorization for improved performance
+-- The markup columns are editable (CA-1503): the phone saves a markup change.
 
 CREATE OR REPLACE FUNCTION "public"."check_cost_estimate_update_permissions"() RETURNS "trigger"
     LANGUAGE "plpgsql"
@@ -13,6 +14,8 @@ DECLARE
   delete_changed boolean;
   lock_changed boolean;
   immutable_changed boolean;
+  markup_changed boolean;
+  view_settings_only boolean;
 BEGIN
   IF current_user IS DISTINCT FROM 'authenticated' THEN
     RETURN NEW;
@@ -28,15 +31,6 @@ BEGIN
     OLD.creator_user_id,
     OLD.locked_by_user_id,
     OLD.locked_at,
-    OLD.markup_type,
-    OLD.overall_markup_value_type,
-    OLD.overall_markup_value,
-    OLD.material_markup_value_type,
-    OLD.material_markup_value,
-    OLD.labor_markup_value_type,
-    OLD.labor_markup_value,
-    OLD.equipment_markup_value_type,
-    OLD.equipment_markup_value,
     OLD.total_cost,
     OLD.created_at
   ) IS DISTINCT FROM ROW(
@@ -45,15 +39,6 @@ BEGIN
     NEW.creator_user_id,
     NEW.locked_by_user_id,
     NEW.locked_at,
-    NEW.markup_type,
-    NEW.overall_markup_value_type,
-    NEW.overall_markup_value,
-    NEW.material_markup_value_type,
-    NEW.material_markup_value,
-    NEW.labor_markup_value_type,
-    NEW.labor_markup_value,
-    NEW.equipment_markup_value_type,
-    NEW.equipment_markup_value,
     NEW.total_cost,
     NEW.created_at
   );
@@ -62,6 +47,39 @@ BEGIN
     RAISE EXCEPTION 'Immutable columns on cost_estimates cannot be updated'
       USING ERRCODE = '42501';
   END IF;
+
+  markup_changed := ROW(
+    OLD.markup_type,
+    OLD.overall_markup_value_type,
+    OLD.overall_markup_value,
+    OLD.material_markup_value_type,
+    OLD.material_markup_value,
+    OLD.labor_markup_value_type,
+    OLD.labor_markup_value,
+    OLD.equipment_markup_value_type,
+    OLD.equipment_markup_value
+  ) IS DISTINCT FROM ROW(
+    NEW.markup_type,
+    NEW.overall_markup_value_type,
+    NEW.overall_markup_value,
+    NEW.material_markup_value_type,
+    NEW.material_markup_value,
+    NEW.labor_markup_value_type,
+    NEW.labor_markup_value,
+    NEW.equipment_markup_value_type,
+    NEW.equipment_markup_value
+  );
+
+  IF markup_changed AND OLD.is_locked THEN
+    RAISE EXCEPTION 'Locked estimate: markup cannot be changed'
+      USING ERRCODE = '42501';
+  END IF;
+
+  view_settings_only := (
+    to_jsonb(NEW) - 'detail_level' - 'show_markup' - 'updated_at'
+  ) = (
+    to_jsonb(OLD) - 'detail_level' - 'show_markup' - 'updated_at'
+  );
 
   IF delete_changed THEN
     IF NOT jwt_has_project_permission(
@@ -92,7 +110,11 @@ BEGIN
     END IF;
   END IF;
 
-  NEW.updated_at = now();
+  IF view_settings_only THEN
+    NEW.updated_at := OLD.updated_at;
+  ELSE
+    NEW.updated_at = now();
+  END IF;
 
   RETURN NEW;
 END;

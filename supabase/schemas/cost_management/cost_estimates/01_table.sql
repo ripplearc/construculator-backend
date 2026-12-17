@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS "public"."cost_estimates" (
     "equipment_markup_value_type" "public"."markup_value_type_enum",
     "equipment_markup_value" numeric(18,4),
     "total_cost" numeric(18,2),
+    "detail_level" "public"."estimate_detail_level_enum",
+    "show_markup" boolean DEFAULT false NOT NULL,
     "is_locked" boolean DEFAULT false NOT NULL,
     "locked_by_user_id" "uuid",
     "locked_at" timestamp with time zone,

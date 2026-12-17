@@ -23,6 +23,10 @@ The `cost_estimates` table stores project cost estimates with configurable marku
   - `labor_markup_value_type` + `labor_markup_value`
   - `equipment_markup_value_type` + `equipment_markup_value`
 
+### Preview Settings (CA-1503)
+- `detail_level` - Enum: 'detailed', 'summary' or 'quantities'. NULL means no saved level; the phone then opens the estimate at the last level used on that phone.
+- `show_markup` - Boolean, default false: true shows the markup as its own line, false keeps it inside the prices.
+
 ### Lock State
 - `is_locked` - Boolean flag
 - `locked_by_user_id` - User who locked the estimate
@@ -43,12 +47,10 @@ The following fields **cannot be modified** after creation:
 - `creator_user_id`
 - `locked_by_user_id` (managed by trigger)
 - `locked_at` (managed by trigger)
-- `markup_type`
-- All markup value fields
 - `total_cost`
 - `created_at`
 
-Attempts to modify these fields will raise an exception.
+Attempts to modify these fields will raise an exception. The markup columns, `detail_level` and `show_markup` are editable (CA-1503): a phone saves them, and a user needs `edit_cost_estimation`. A locked estimate refuses a markup change; its level and switch can still change. A change to only `detail_level` or `show_markup` leaves `updated_at` as it was.
 
 ### 2. Soft Delete
 - Estimates are **never hard deleted**
