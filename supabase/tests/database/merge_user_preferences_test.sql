@@ -4,7 +4,7 @@ BEGIN;
 -- users.user_preferences, keeps the other keys, and touches only the caller's
 -- own row.
 
-SELECT plan(17);
+SELECT plan(20);
 
 INSERT INTO professional_roles (id, name)
 VALUES ('aaaaaaaa-0000-0000-0000-000000000003', 'Merge Preferences Test Role');
@@ -136,6 +136,40 @@ SELECT throws_ok(
   'merge_user_preferences: value must not be NULL',
   'A NULL value is refused'
 );
+
+SELECT throws_ok(
+  $$SELECT public.merge_user_preferences('calculator', 'null'::jsonb)$$,
+  '22023',
+  'merge_user_preferences: value must not be NULL',
+  'A JSON null value is refused'
+);
+
+SELECT throws_ok(
+  $$SELECT public.merge_user_preferences(' calculator', '{"a": 1}')$$,
+  '22023',
+  'merge_user_preferences: key must not start or end with a space',
+  'A key with a space at the start is refused'
+);
+
+-- Noel's stored preferences are made an array by hand, since nothing writes one.
+RESET ROLE;
+UPDATE public.users SET user_preferences = '[]'::jsonb
+WHERE id = 'eeeeeeee-0000-0000-0000-000000000012';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub": "dddddddd-0000-0000-0000-000000000012", "role": "authenticated"}', true);
+
+SELECT throws_ok(
+  $$SELECT public.merge_user_preferences('calculator', '{"a": 1}')$$,
+  '22023',
+  'merge_user_preferences: stored preferences must be an object',
+  'A stored value that is not an object is refused'
+);
+
+RESET ROLE;
+UPDATE public.users SET user_preferences = '{"theme": "light"}'::jsonb
+WHERE id = 'eeeeeeee-0000-0000-0000-000000000012';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub": "dddddddd-0000-0000-0000-000000000011", "role": "authenticated"}', true);
 
 -- ============================================================
 -- Other users' rows

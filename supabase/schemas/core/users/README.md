@@ -135,7 +135,7 @@ SELECT ensure_my_company();
 **Behavior**:
 - Runs `user_preferences = user_preferences || jsonb_build_object(p_key, p_value)` on the caller's own row, found through `auth.uid()` and `users.credential_id`. The old value of `p_key` is replaced whole, not merged deeper
 - Returns the updated `users` row, or no row if the caller has no profile
-- Refuses an empty or blank key, and a `NULL` value, with error `22023`
+- Refuses an empty or blank key, a key with spaces at the start or end, an SQL `NULL` or JSON `null` value, and a stored value that is not an object, with error `22023`
 
 **Security**:
 - `SECURITY INVOKER`, `search_path` set to `public`, so the `users_owner_full_access` policy limits it to the caller's own row

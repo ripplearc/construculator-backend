@@ -115,8 +115,22 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF "p_value" IS NULL THEN
+  IF "btrim"("p_key") <> "p_key" THEN
+    RAISE EXCEPTION 'merge_user_preferences: key must not start or end with a space'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF "p_value" IS NULL OR "jsonb_typeof"("p_value") = 'null' THEN
     RAISE EXCEPTION 'merge_user_preferences: value must not be NULL'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM "public"."users"
+    WHERE "credential_id" = "auth"."uid"()
+      AND "jsonb_typeof"("user_preferences") <> 'object'
+  ) THEN
+    RAISE EXCEPTION 'merge_user_preferences: stored preferences must be an object'
       USING ERRCODE = '22023';
   END IF;
 
@@ -136,4 +150,4 @@ REVOKE EXECUTE ON FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_
 GRANT EXECUTE ON FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb") TO "authenticated";
 
 
-COMMENT ON FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb") IS 'Sets one top-level key of the caller''s users.user_preferences and keeps every other key as stored, so a client holding an out-of-date copy of the profile cannot write old values back. Runs as the caller; users_owner_full_access limits it to the caller''s own row. Returns the updated row, or no row if the caller has no profile. Refuses an empty key or a NULL value with error 22023.';
+COMMENT ON FUNCTION "public"."merge_user_preferences"("p_key" "text", "p_value" "jsonb") IS 'Sets one top-level key of the caller''s users.user_preferences and keeps every other key as stored, so a client holding an out-of-date copy of the profile cannot write old values back. Runs as the caller; users_owner_full_access limits it to the caller''s own row. Returns the updated row, or no row if the caller has no profile. Refuses an empty or blank key, a key with spaces at the start or end, an SQL NULL or JSON null value, and a stored value that is not an object, with error 22023.';
