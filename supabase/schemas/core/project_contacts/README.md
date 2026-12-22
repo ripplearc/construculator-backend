@@ -22,3 +22,5 @@ estimate of it.
 - Read with `get_cost_estimations`, add and change with
   `edit_cost_estimation`. No delete policy.
 - Synced to the phone by the `user_cost_estimates` stream.
+
+`created_at` keeps the value of the first upload. A later add of the same contact from another phone does not change it.
