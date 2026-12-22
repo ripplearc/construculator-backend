@@ -6,8 +6,41 @@
 -- character can be several code points, so the checks here are looser and only
 -- stop a value no screen can produce.
 --
--- The app gives a contact the id worked out from its project and email, so two
--- phones that add one person offline end with one row.
+-- The id of a contact is worked out from its project and email, so two phones
+-- that add one person offline end with one row. An insert with another id is
+-- refused (04_triggers.sql), so nobody can take the id of another project's
+-- contact. Only the letters A to Z are lower-cased, because the app (Dart) and
+-- Postgres lower-case some other letters differently.
+--
+-- The namespace and the text joined here must match ProjectContactId in the
+-- app. Its examples are checked by project_contacts_test.sql and by
+-- project_contact_id_test.dart.
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA "extensions";
+
+CREATE OR REPLACE FUNCTION "public"."project_contact_email_key"("email" "text")
+  RETURNS "text"
+  LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+  SET "search_path" TO ''
+AS $$
+  SELECT translate(btrim("email"),
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."project_contact_id"("project_id" "uuid", "email" "text")
+  RETURNS "uuid"
+  LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+  SET "search_path" TO ''
+AS $$
+  SELECT extensions.uuid_generate_v5(
+    '3f6c1f0e-6a0b-4f43-9d0e-9f2a5f4b7c11'::"uuid",
+    "project_id"::"text" || '|' || "public"."project_contact_email_key"("email")
+  )
+$$;
+
+ALTER FUNCTION "public"."project_contact_email_key"("text") OWNER TO "postgres";
+ALTER FUNCTION "public"."project_contact_id"("uuid", "text") OWNER TO "postgres";
+REVOKE EXECUTE ON FUNCTION "public"."project_contact_id"("uuid", "text") FROM PUBLIC, "anon";
 
 CREATE TABLE IF NOT EXISTS "public"."project_contacts" (
   "id"         uuid PRIMARY KEY,

@@ -19,8 +19,41 @@
 -- character can be several code points, so the checks here are looser and only
 -- stop a value no screen can produce.
 --
--- The app gives a contact the id worked out from its project and email, so two
--- phones that add one person offline end with one row.
+-- The id of a contact is worked out from its project and email, so two phones
+-- that add one person offline end with one row. An insert with another id is
+-- refused (04_triggers.sql), so nobody can take the id of another project's
+-- contact. Only the letters A to Z are lower-cased, because the app (Dart) and
+-- Postgres lower-case some other letters differently.
+--
+-- The namespace and the text joined here must match ProjectContactId in the
+-- app. Its examples are checked by project_contacts_test.sql and by
+-- project_contact_id_test.dart.
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA "extensions";
+
+CREATE OR REPLACE FUNCTION "public"."project_contact_email_key"("email" "text")
+  RETURNS "text"
+  LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+  SET "search_path" TO ''
+AS $$
+  SELECT translate(btrim("email"),
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."project_contact_id"("project_id" "uuid", "email" "text")
+  RETURNS "uuid"
+  LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+  SET "search_path" TO ''
+AS $$
+  SELECT extensions.uuid_generate_v5(
+    '3f6c1f0e-6a0b-4f43-9d0e-9f2a5f4b7c11'::"uuid",
+    "project_id"::"text" || '|' || "public"."project_contact_email_key"("email")
+  )
+$$;
+
+ALTER FUNCTION "public"."project_contact_email_key"("text") OWNER TO "postgres";
+ALTER FUNCTION "public"."project_contact_id"("uuid", "text") OWNER TO "postgres";
+REVOKE EXECUTE ON FUNCTION "public"."project_contact_id"("uuid", "text") FROM PUBLIC, "anon";
 
 CREATE TABLE IF NOT EXISTS "public"."project_contacts" (
   "id"         uuid PRIMARY KEY,
@@ -46,7 +79,7 @@ ALTER TABLE "public"."project_contacts" OWNER TO "postgres";
 -- One email on one project is one person, compared with case ignored. The
 -- index also serves the lookup of a project's contacts.
 CREATE UNIQUE INDEX IF NOT EXISTS "project_contacts_project_email_key"
-  ON "public"."project_contacts" ("project_id", lower("email"));
+  ON "public"."project_contacts" ("project_id", "public"."project_contact_email_key"("email"));
 
 -- RLS policies for project_contacts
 --
@@ -98,5 +131,33 @@ ALTER FUNCTION "public"."keep_project_contact_created_at"() OWNER TO "postgres";
 CREATE OR REPLACE TRIGGER "keep_project_contacts_created_at"
   BEFORE UPDATE ON "public"."project_contacts"
   FOR EACH ROW EXECUTE FUNCTION "public"."keep_project_contact_created_at"();
+
+-- A new row must carry the id worked out from its project and email, and a row
+-- keeps its id and project for good. Changing the email of a row is allowed and
+-- keeps the id.
+CREATE OR REPLACE FUNCTION "public"."check_project_contact_identity"()
+  RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = ''
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.id IS DISTINCT FROM "public"."project_contact_id"(NEW.project_id, NEW.email) THEN
+      RAISE EXCEPTION 'project contact id does not match its project and email'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF NEW.id IS DISTINCT FROM OLD.id OR NEW.project_id IS DISTINCT FROM OLD.project_id THEN
+    RAISE EXCEPTION 'the id and project of a project contact cannot change'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+ALTER FUNCTION "public"."check_project_contact_identity"() OWNER TO "postgres";
+
+CREATE OR REPLACE TRIGGER "check_project_contacts_identity"
+  BEFORE INSERT OR UPDATE ON "public"."project_contacts"
+  FOR EACH ROW EXECUTE FUNCTION "public"."check_project_contact_identity"();
 
 ALTER PUBLICATION powersync ADD TABLE public.project_contacts;

@@ -2,12 +2,12 @@ BEGIN;
 
 -- Tests for CA-1645: project_contacts, the people an estimate of a project can
 -- be prepared for or sent to. Covers the shape, the one-contact-per-email
--- index, the checks, the updated_at trigger, the cascade with the project, the
+-- index, the checks, the id rule, the updated_at trigger, the cascade with the project, the
 -- publication membership the sync stream depends on, and the RLS rules, which
 -- follow cost_items: read with get_cost_estimations, add and change with
 -- edit_cost_estimation, no delete.
 
-SELECT plan(19);
+SELECT plan(24);
 
 SELECT has_table('public', 'project_contacts', 'project_contacts table should exist');
 SELECT col_is_pk('public', 'project_contacts', 'id', 'id is the primary key');
@@ -48,7 +48,7 @@ BEGIN
       ('33333333-3333-3333-3333-333333333333', 'Contacts Project', v_user_id, now(), now(), 'active'),
       ('33333333-3333-3333-3333-333333333344', 'Other Project', v_user_id, now(), now(), 'active');
   INSERT INTO project_contacts (id, project_id, name, email, created_at, updated_at)
-    VALUES ('c0000000-0000-0000-0000-000000000001', '33333333-3333-3333-3333-333333333344',
+    VALUES (project_contact_id('33333333-3333-3333-3333-333333333344', 'other@example.com'), '33333333-3333-3333-3333-333333333344',
             'Other Person', 'other@example.com', '2026-01-01', '2026-01-01');
 END $$;
 
@@ -69,14 +69,14 @@ SELECT set_config('request.jwt.claims', '{
 
 SELECT lives_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email, created_at, updated_at)
-     VALUES ('c0000000-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333333',
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com'), '33333333-3333-3333-3333-333333333333',
              'Judy Smith', 'Judy@example.com', '2026-01-01', '2026-01-01') $$,
   'An editor can add a contact'
 );
 
 SELECT throws_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email)
-     VALUES ('c0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333',
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com'), '33333333-3333-3333-3333-333333333333',
              'Judy Two', 'judy@EXAMPLE.com') $$,
   '23505', NULL,
   'One email on one project is refused twice, whatever its case'
@@ -84,7 +84,7 @@ SELECT throws_ok(
 
 SELECT lives_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, role, email, created_at)
-     VALUES ('c0000000-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333333',
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com'), '33333333-3333-3333-3333-333333333333',
              'Judy S', 'Owner', 'judy@example.com', '2030-01-01')
      ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role,
        created_at = excluded.created_at $$,
@@ -93,32 +93,32 @@ SELECT lives_ok(
 
 SELECT results_eq(
   $$ SELECT name, role, updated_at > '2026-01-01' FROM project_contacts
-     WHERE id = 'c0000000-0000-0000-0000-000000000002' $$,
+     WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com') $$,
   $$ VALUES ('Judy S'::text, 'Owner'::text, true) $$,
   'The last upload gives the name and role, and the server stamps updated_at'
 );
 
 SELECT is(
-  (SELECT created_at FROM project_contacts WHERE id = 'c0000000-0000-0000-0000-000000000002'),
+  (SELECT created_at FROM project_contacts WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com')),
   '2026-01-01 00:00:00+00'::timestamptz,
   'A later upload keeps the first created_at'
 );
 
 SELECT throws_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email)
-     VALUES (gen_random_uuid(), '33333333-3333-3333-3333-333333333333', '', 'a@example.com') $$,
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'a@example.com'), '33333333-3333-3333-3333-333333333333', '', 'a@example.com') $$,
   '23514', NULL, 'An empty name is refused'
 );
 
 SELECT throws_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email)
-     VALUES (gen_random_uuid(), '33333333-3333-3333-3333-333333333333', 'A', ' a@example.com') $$,
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', ' a@example.com'), '33333333-3333-3333-3333-333333333333', 'A', ' a@example.com') $$,
   '23514', NULL, 'An email with a space at its end is refused'
 );
 
 SELECT throws_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email)
-     VALUES (gen_random_uuid(), '33333333-3333-3333-3333-333333333333', 'A', repeat('a', 255)) $$,
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', repeat('a', 255)), '33333333-3333-3333-3333-333333333333', 'A', repeat('a', 255)) $$,
   '23514', NULL, 'An email over 254 characters is refused'
 );
 
@@ -129,15 +129,49 @@ SELECT is_empty(
 
 SELECT throws_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email)
-     VALUES (gen_random_uuid(), '33333333-3333-3333-3333-333333333344', 'A', 'a@example.com') $$,
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333344', 'a@example.com'), '33333333-3333-3333-3333-333333333344', 'A', 'a@example.com') $$,
   '42501', NULL, 'An editor of one project cannot add a contact to another'
 );
 
-DELETE FROM project_contacts WHERE id = 'c0000000-0000-0000-0000-000000000002';
+DELETE FROM project_contacts WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com');
 
 SELECT isnt_empty(
-  $$ SELECT 1 FROM project_contacts WHERE id = 'c0000000-0000-0000-0000-000000000002' $$,
+  $$ SELECT 1 FROM project_contacts WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com') $$,
   'A signed-in user cannot delete a contact'
+);
+
+SELECT is(
+  project_contact_id('33333333-3333-3333-3333-333333333333', 'Judy@Example.com'),
+  'f548b421-3731-58b3-ac01-4e1b6551b22b'::uuid,
+  'The id matches the one the app works out'
+);
+
+SELECT isnt(
+  project_contact_id('33333333-3333-3333-3333-333333333333', 'É@example.com'),
+  project_contact_id('33333333-3333-3333-3333-333333333333', 'é@example.com'),
+  'Only the letters A to Z are lower-cased'
+);
+
+SELECT throws_ok(
+  $$ INSERT INTO project_contacts (id, project_id, name, email)
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333344', 'taken@example.com'), '33333333-3333-3333-3333-333333333333', 'A', 'taken@example.com') $$,
+  '23514', 'project contact id does not match its project and email',
+  'The id of a contact of another project cannot be taken'
+);
+
+SELECT throws_ok(
+  $$ UPDATE project_contacts SET id = gen_random_uuid()
+     WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com') $$,
+  '23514', NULL, 'The id of a contact cannot change'
+);
+
+INSERT INTO project_contacts (id, project_id, name, email)
+VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'ana@example.com'), '33333333-3333-3333-3333-333333333333', 'Ana', 'ana@example.com');
+
+SELECT throws_ok(
+  $$ UPDATE project_contacts SET email = 'JUDY@example.com'
+     WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'ana@example.com') $$,
+  '23505', NULL, 'A contact cannot take the email of another on the project'
 );
 
 -- ============================================================
@@ -155,20 +189,20 @@ SELECT set_config('request.jwt.claims', '{
 }', true);
 
 SELECT isnt_empty(
-  $$ SELECT 1 FROM project_contacts WHERE id = 'c0000000-0000-0000-0000-000000000002' $$,
+  $$ SELECT 1 FROM project_contacts WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com') $$,
   'A viewer can read a contact'
 );
 
 SELECT throws_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email)
-     VALUES (gen_random_uuid(), '33333333-3333-3333-3333-333333333333', 'A', 'a@example.com') $$,
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'a@example.com'), '33333333-3333-3333-3333-333333333333', 'A', 'a@example.com') $$,
   '42501', NULL, 'A viewer cannot add a contact'
 );
 
-UPDATE project_contacts SET name = 'Changed' WHERE id = 'c0000000-0000-0000-0000-000000000002';
+UPDATE project_contacts SET name = 'Changed' WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com');
 
 SELECT is(
-  (SELECT name FROM project_contacts WHERE id = 'c0000000-0000-0000-0000-000000000002'),
+  (SELECT name FROM project_contacts WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com')),
   'Judy S',
   'A viewer cannot change a contact'
 );
@@ -182,7 +216,7 @@ RESET ROLE;
 DELETE FROM projects WHERE id = '33333333-3333-3333-3333-333333333344';
 
 SELECT is_empty(
-  $$ SELECT 1 FROM project_contacts WHERE id = 'c0000000-0000-0000-0000-000000000001' $$,
+  $$ SELECT 1 FROM project_contacts WHERE id = project_contact_id('33333333-3333-3333-3333-333333333344', 'other@example.com') $$,
   'Deleting a project removes its contacts'
 );
 
