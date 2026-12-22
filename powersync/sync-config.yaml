@@ -129,8 +129,8 @@ streams:
           AND perm.permission_key = 'get_cost_estimations'
     # Project contacts (CA-1645) come with the estimates: both are read with
     # get_cost_estimations, the rule project_contacts_select_policy applies.
-    # deleted_at intentionally excluded: used only in WHERE filter; soft-deleted rows disappear from the client stream entirely
     queries:
+      # deleted_at intentionally excluded: used only in WHERE filter; soft-deleted rows disappear from the client stream entirely
       - |
         SELECT id, project_id, estimate_name, estimate_description,
                creator_user_id, markup_type,

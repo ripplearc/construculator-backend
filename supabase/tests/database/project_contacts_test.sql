@@ -7,7 +7,7 @@ BEGIN;
 -- follow cost_items: read with get_cost_estimations, add and change with
 -- edit_cost_estimation, no delete.
 
-SELECT plan(18);
+SELECT plan(19);
 
 SELECT has_table('public', 'project_contacts', 'project_contacts table should exist');
 SELECT col_is_pk('public', 'project_contacts', 'id', 'id is the primary key');
@@ -68,9 +68,9 @@ SELECT set_config('request.jwt.claims', '{
 }', true);
 
 SELECT lives_ok(
-  $$ INSERT INTO project_contacts (id, project_id, name, email, updated_at)
+  $$ INSERT INTO project_contacts (id, project_id, name, email, created_at, updated_at)
      VALUES ('c0000000-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333333',
-             'Judy Smith', 'Judy@example.com', '2026-01-01') $$,
+             'Judy Smith', 'Judy@example.com', '2026-01-01', '2026-01-01') $$,
   'An editor can add a contact'
 );
 
@@ -83,10 +83,11 @@ SELECT throws_ok(
 );
 
 SELECT lives_ok(
-  $$ INSERT INTO project_contacts (id, project_id, name, role, email)
+  $$ INSERT INTO project_contacts (id, project_id, name, role, email, created_at)
      VALUES ('c0000000-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333333',
-             'Judy S', 'Owner', 'judy@example.com')
-     ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role $$,
+             'Judy S', 'Owner', 'judy@example.com', '2030-01-01')
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role,
+       created_at = excluded.created_at $$,
   'The same contact uploaded by a second phone updates the row'
 );
 
@@ -95,6 +96,12 @@ SELECT results_eq(
      WHERE id = 'c0000000-0000-0000-0000-000000000002' $$,
   $$ VALUES ('Judy S'::text, 'Owner'::text, true) $$,
   'The last upload gives the name and role, and the server stamps updated_at'
+);
+
+SELECT is(
+  (SELECT created_at FROM project_contacts WHERE id = 'c0000000-0000-0000-0000-000000000002'),
+  '2026-01-01 00:00:00+00'::timestamptz,
+  'A later upload keeps the first created_at'
 );
 
 SELECT throws_ok(
