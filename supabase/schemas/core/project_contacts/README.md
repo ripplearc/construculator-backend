@@ -17,7 +17,7 @@ estimate of it.
 
 ## Rules
 
-- One email on one project is one contact, compared with case ignored
+- One email on one project is one contact, compared with A to Z lower-cased
   (`project_contacts_project_email_key`).
 - Read with `get_cost_estimations`, add and change with
   `edit_cost_estimation`. No delete policy.
