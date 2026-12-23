@@ -24,7 +24,11 @@ CREATE TABLE IF NOT EXISTS "public"."cost_estimates" (
     "locked_at" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "deleted_at" timestamp with time zone
+    "deleted_at" timestamp with time zone,
+    "prepared_for_name" "text",
+    CONSTRAINT "cost_estimates_prepared_for_name_check"
+        CHECK ("prepared_for_name" = btrim("prepared_for_name")
+               AND char_length("prepared_for_name") BETWEEN 1 AND 500)
 );
 
 
