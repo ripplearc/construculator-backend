@@ -139,6 +139,7 @@ streams:
                labor_markup_value_type, labor_markup_value,
                equipment_markup_value_type, equipment_markup_value,
                total_cost, detail_level, show_markup, prepared_for_name,
+               company_name,
                is_locked, locked_by_user_id, locked_at,
                created_at, updated_at
         FROM cost_estimates
