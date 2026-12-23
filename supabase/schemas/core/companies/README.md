@@ -57,7 +57,9 @@ These are sufficient for typical queries (lookup by ID, email, or phone).
 
 ## RLS Policies
 
-RLS is enabled but no specific policies are defined in this extraction.
+A member may read their own company and change only `letterhead_name`, the name
+the user chose for their documents (CA-1613). `name` is filled in automatically
+at sign-up and is not printed. Everything else is denied (CA-711).
 
 Typical policies to consider:
 - **SELECT**: Users can view companies they belong to
