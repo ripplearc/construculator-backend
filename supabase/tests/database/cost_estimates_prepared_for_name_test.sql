@@ -1,5 +1,5 @@
 begin;
-select plan(7);
+select plan(9);
 
 DO $$
 DECLARE
@@ -105,6 +105,20 @@ SELECT throws_ok(
   NULL,
   'an empty name is refused, no name is NULL'
 );
+
+SELECT lives_ok(
+  $$ UPDATE cost_estimates SET prepared_for_name = repeat('a', 500) WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' $$,
+  'a name of 500 characters is kept'
+);
+
+SELECT throws_ok(
+  $$ UPDATE cost_estimates SET prepared_for_name = repeat('a', 501) WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' $$,
+  '23514',
+  NULL,
+  'a name over 500 characters is refused'
+);
+
+UPDATE cost_estimates SET prepared_for_name = 'Judy Smith' WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
 RESET ROLE;
 
