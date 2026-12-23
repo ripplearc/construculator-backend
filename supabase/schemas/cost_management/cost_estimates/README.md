@@ -52,7 +52,7 @@ The following fields **cannot be modified** after creation:
 - `total_cost`
 - `created_at`
 
-Attempts to modify these fields will raise an exception. The markup columns, `detail_level` and `show_markup` are editable (CA-1503): a phone saves them, and a user needs `edit_cost_estimation`. A locked estimate refuses a markup change; its level and switch can still change. A change to only `detail_level` or `show_markup` leaves `updated_at` as it was.
+Attempts to modify these fields will raise an exception. The markup columns, `detail_level` and `show_markup` are editable (CA-1503): a phone saves them, and a user needs `edit_cost_estimation`. A locked estimate refuses a markup change; its level and switch can still change. A change to only `detail_level`, `show_markup` or `company_name` leaves `updated_at` as it was (CA-1647 added the name).
 
 ### 2. Soft Delete
 - Estimates are **never hard deleted**
