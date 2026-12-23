@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(10);
 
 DO $$
 DECLARE
@@ -120,10 +120,20 @@ SELECT throws_ok(
 
 RESET ROLE;
 
+SELECT is(
+  (SELECT updated_at FROM cost_estimates WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+  '2020-01-01T00:00:00Z'::timestamptz,
+  'a change to only the name keeps updated_at'
+);
+
+SET LOCAL ROLE authenticated;
+UPDATE cost_estimates SET company_name = 'Reyes Build', estimate_name = 'Renamed Estimate' WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+RESET ROLE;
+
 SELECT isnt(
   (SELECT updated_at FROM cost_estimates WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
   '2020-01-01T00:00:00Z'::timestamptz,
-  'a name change moves updated_at'
+  'a rename with a new name still moves updated_at'
 );
 
 UPDATE cost_estimates SET is_locked = true, company_name = 'Rivera Drywall' WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';

@@ -15,7 +15,7 @@ DECLARE
   lock_changed boolean;
   immutable_changed boolean;
   markup_changed boolean;
-  view_settings_only boolean;
+  keeps_edit_time boolean;
 BEGIN
   IF current_user IS DISTINCT FROM 'authenticated' THEN
     RETURN NEW;
@@ -75,10 +75,10 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  view_settings_only := (
-    to_jsonb(NEW) - 'detail_level' - 'show_markup' - 'updated_at'
+  keeps_edit_time := (
+    to_jsonb(NEW) - 'detail_level' - 'show_markup' - 'company_name' - 'updated_at'
   ) = (
-    to_jsonb(OLD) - 'detail_level' - 'show_markup' - 'updated_at'
+    to_jsonb(OLD) - 'detail_level' - 'show_markup' - 'company_name' - 'updated_at'
   );
 
   IF delete_changed THEN
@@ -110,7 +110,7 @@ BEGIN
     END IF;
   END IF;
 
-  IF view_settings_only THEN
+  IF keeps_edit_time THEN
     NEW.updated_at := OLD.updated_at;
   ELSE
     NEW.updated_at = now();
