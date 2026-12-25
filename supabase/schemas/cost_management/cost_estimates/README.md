@@ -27,6 +27,7 @@ The `cost_estimates` table stores project cost estimates with configurable marku
 - `detail_level` - Enum: 'detailed', 'summary' or 'quantities'. NULL means no saved level; the phone then opens the estimate at the last level used on that phone.
 - `show_markup` - Boolean, default false: true shows the markup as its own line, false keeps it inside the prices.
 - `prepared_for_name` - Text, nullable: the name printed under Prepared for on the document. NULL means no name.
+- `company_name` - Text, nullable: the estimate's own copy of the company name printed at the top of the document. NULL means no name.
 
 ### Lock State
 - `is_locked` - Boolean flag
@@ -51,7 +52,7 @@ The following fields **cannot be modified** after creation:
 - `total_cost`
 - `created_at`
 
-Attempts to modify these fields will raise an exception. The markup columns, `detail_level` and `show_markup` are editable (CA-1503): a phone saves them, and a user needs `edit_cost_estimation`. A locked estimate refuses a markup change; its level and switch can still change. A change to only `detail_level` or `show_markup` leaves `updated_at` as it was.
+Attempts to modify these fields will raise an exception. The markup columns, `detail_level` and `show_markup` are editable (CA-1503): a phone saves them, and a user needs `edit_cost_estimation`. A locked estimate refuses a markup change; its level and switch can still change. A change to only `detail_level`, `show_markup` or `company_name` leaves `updated_at` as it was (CA-1647 added the name).
 
 ### 2. Soft Delete
 - Estimates are **never hard deleted**
