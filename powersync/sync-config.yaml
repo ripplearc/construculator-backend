@@ -145,7 +145,7 @@ streams:
         WHERE project_id IN (SELECT id FROM cost_estimate_projects)
           AND deleted_at IS NULL
       - |
-        SELECT id, project_id, name, role, email, created_at, updated_at
+        SELECT id, project_id, name, role, other_role, email, created_at, updated_at
         FROM project_contacts
         WHERE project_id IN (SELECT id FROM cost_estimate_projects)
 

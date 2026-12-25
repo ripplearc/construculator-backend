@@ -12,7 +12,10 @@ estimate of it.
   the email)
 - `project_id`: FK to `projects.id`, `ON DELETE CASCADE`
 - `name`, `email`: required, with no spaces at their ends
-- `role`: optional
+- `role`: optional, a code: `homeowner`, `general_contractor`,
+  `property_manager`, `architect`, `subcontractor`, `supplier` or `other`.
+  Only its length is checked, so a newer app can add a code.
+- `other_role`: optional, the person's own words when `role` is `other`
 - `created_at`, `updated_at`
 
 ## Rules

@@ -7,7 +7,7 @@ BEGIN;
 -- follow cost_items: read with get_cost_estimations, add and change with
 -- edit_cost_estimation, no delete.
 
-SELECT plan(24);
+SELECT plan(28);
 
 SELECT has_table('public', 'project_contacts', 'project_contacts table should exist');
 SELECT col_is_pk('public', 'project_contacts', 'id', 'id is the primary key');
@@ -83,18 +83,18 @@ SELECT throws_ok(
 );
 
 SELECT lives_ok(
-  $$ INSERT INTO project_contacts (id, project_id, name, role, email, created_at)
+  $$ INSERT INTO project_contacts (id, project_id, name, role, other_role, email, created_at)
      VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com'), '33333333-3333-3333-3333-333333333333',
-             'Judy S', 'Owner', 'judy@example.com', '2030-01-01')
+             'Judy S', 'other', 'Designer', 'judy@example.com', '2030-01-01')
      ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role,
-       created_at = excluded.created_at $$,
+       other_role = excluded.other_role, created_at = excluded.created_at $$,
   'The same contact uploaded by a second phone updates the row'
 );
 
 SELECT results_eq(
-  $$ SELECT name, role, updated_at > '2026-01-01' FROM project_contacts
+  $$ SELECT name, role, other_role, updated_at > '2026-01-01' FROM project_contacts
      WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com') $$,
-  $$ VALUES ('Judy S'::text, 'Owner'::text, true) $$,
+  $$ VALUES ('Judy S'::text, 'other'::text, 'Designer'::text, true) $$,
   'The last upload gives the name and role, and the server stamps updated_at'
 );
 
@@ -120,6 +120,31 @@ SELECT throws_ok(
   $$ INSERT INTO project_contacts (id, project_id, name, email)
      VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', repeat('a', 255)), '33333333-3333-3333-3333-333333333333', 'A', repeat('a', 255)) $$,
   '23514', NULL, 'An email over 254 characters is refused'
+);
+
+SELECT lives_ok(
+  $$ INSERT INTO project_contacts (id, project_id, name, role, email)
+     VALUES (project_contact_id('33333333-3333-3333-3333-333333333333', 'sam@example.com'), '33333333-3333-3333-3333-333333333333',
+             'Sam', 'surveyor', 'sam@example.com') $$,
+  'A role code the list does not have is accepted'
+);
+
+SELECT lives_ok(
+  $$ UPDATE project_contacts SET role = 'other', other_role = repeat('a', 500)
+     WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'sam@example.com') $$,
+  'Other role words of 500 code points are accepted'
+);
+
+SELECT throws_ok(
+  $$ UPDATE project_contacts SET other_role = repeat('a', 501)
+     WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'sam@example.com') $$,
+  '23514', NULL, 'Other role words over 500 code points are refused'
+);
+
+SELECT throws_ok(
+  $$ UPDATE project_contacts SET role = repeat('a', 501)
+     WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'sam@example.com') $$,
+  '23514', NULL, 'A role code over 500 code points is refused'
 );
 
 SELECT is_empty(

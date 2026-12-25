@@ -2,7 +2,11 @@
 -- The people an estimate of a project can be prepared for or sent to. A
 -- contact belongs to the project, not to one estimate (CUJ 7, Sub-flow F).
 --
--- The app cuts name at 60 visible characters and role at 40. One visible
+-- role holds a code from the app's list of roles, and other_role the person's
+-- own words when the code is 'other'. The list is not checked here, so a role
+-- added by a newer app is accepted.
+--
+-- The app cuts name at 60 visible characters and other_role at 40. One visible
 -- character can be several code points, so the checks here are looser and only
 -- stop a value no screen can produce.
 --
@@ -47,6 +51,7 @@ CREATE TABLE IF NOT EXISTS "public"."project_contacts" (
   "project_id" uuid NOT NULL REFERENCES "public"."projects"("id") ON DELETE CASCADE,
   "name"       text NOT NULL,
   "role"       text,
+  "other_role" text,
   "email"      text NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT (now()),
   "updated_at" timestamptz NOT NULL DEFAULT (now()),
@@ -55,6 +60,8 @@ CREATE TABLE IF NOT EXISTS "public"."project_contacts" (
     CHECK ("name" = btrim("name") AND char_length("name") BETWEEN 1 AND 500),
   CONSTRAINT "project_contacts_role_check"
     CHECK ("role" IS NULL OR char_length("role") <= 500),
+  CONSTRAINT "project_contacts_other_role_check"
+    CHECK ("other_role" IS NULL OR char_length("other_role") <= 500),
   CONSTRAINT "project_contacts_email_check"
     CHECK ("email" = btrim("email") AND char_length("email") BETWEEN 1 AND 254)
 );
