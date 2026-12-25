@@ -8,7 +8,11 @@ CREATE TABLE IF NOT EXISTS "public"."companies" (
     "name" character varying(255) NOT NULL,
     "logo_url" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "letterhead_name" "text",
+    CONSTRAINT "companies_letterhead_name_check"
+        CHECK ("letterhead_name" = btrim("letterhead_name")
+               AND char_length("letterhead_name") BETWEEN 1 AND 500)
 );
 
 

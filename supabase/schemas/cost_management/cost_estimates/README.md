@@ -26,6 +26,7 @@ The `cost_estimates` table stores project cost estimates with configurable marku
 ### Preview Settings (CA-1503)
 - `detail_level` - Enum: 'detailed', 'summary' or 'quantities'. NULL means no saved level; the phone then opens the estimate at the last level used on that phone.
 - `show_markup` - Boolean, default false: true shows the markup as its own line, false keeps it inside the prices.
+- `prepared_for_name` - Text, nullable: the name printed under Prepared for on the document. NULL means no name.
 
 ### Lock State
 - `is_locked` - Boolean flag
