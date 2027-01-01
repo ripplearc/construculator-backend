@@ -57,29 +57,12 @@ These are sufficient for typical queries (lookup by ID, email, or phone).
 
 ## RLS Policies
 
-RLS is enabled but no specific policies are defined in this extraction.
+A member may read their own company and change only `letterhead_name`, the name
+the user chose for their documents (CA-1613). `name` is filled in automatically
+at sign-up and is not printed. Everything else is denied (CA-711).
 
-Typical policies to consider:
-- **SELECT**: Users can view companies they belong to
-- **INSERT**: Admins/system can create companies
-- **UPDATE**: Company admins can update their company
-- **DELETE**: System admins can delete companies
-
-Example policy (not currently implemented):
-```sql
--- Users can view companies they're members of
-CREATE POLICY "view_own_company" ON companies
-  FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM company_users
-      WHERE company_users.company_id = companies.id
-        AND company_users.user_id = (
-          SELECT id FROM users WHERE credential_id = auth.uid()
-        )
-    )
-  );
-```
+The policies are in `03_rls.sql`. There is no INSERT or DELETE policy. Company
+creation goes through server functions, which run past RLS.
 
 ## Usage Examples
 
