@@ -7,7 +7,7 @@ BEGIN;
 -- follow cost_items: read with get_cost_estimations, add and change with
 -- edit_cost_estimation, no delete.
 
-SELECT plan(28);
+SELECT plan(29);
 
 SELECT has_table('public', 'project_contacts', 'project_contacts table should exist');
 SELECT col_is_pk('public', 'project_contacts', 'id', 'id is the primary key');
@@ -188,6 +188,13 @@ SELECT throws_ok(
   $$ UPDATE project_contacts SET id = gen_random_uuid()
      WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com') $$,
   '23514', NULL, 'The id of a contact cannot change'
+);
+
+SELECT throws_ok(
+  $$ UPDATE project_contacts SET project_id = '33333333-3333-3333-3333-333333333344'
+     WHERE id = project_contact_id('33333333-3333-3333-3333-333333333333', 'judy@example.com') $$,
+  '23514', 'the id and project of a project contact cannot change',
+  'The project of a contact cannot change'
 );
 
 INSERT INTO project_contacts (id, project_id, name, email)

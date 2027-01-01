@@ -29,3 +29,5 @@ estimate of it.
 `created_at` keeps the value of the first upload. A later add of the same contact from another phone does not change it.
 
 The `id` is `project_contact_id(project_id, email)`, the same formula as `ProjectContactId` in the app. An insert with another id is refused, and a row keeps its id and project.
+
+The id is checked against the project and email only when a row is added. If the email changes later, the row keeps its old id.

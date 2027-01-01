@@ -9,6 +9,10 @@
 -- Rollback (manual; Supabase migrations are append-only):
 --   ALTER PUBLICATION powersync DROP TABLE public.project_contacts;
 --   DROP TABLE public.project_contacts;
+--   DROP FUNCTION public.check_project_contact_identity();
+--   DROP FUNCTION public.keep_project_contact_created_at();
+--   DROP FUNCTION public.project_contact_id(uuid, text);
+--   DROP FUNCTION public.project_contact_email_key(text);
 -- https://ripplearc.youtrack.cloud/issue/CA-1645
 
 -- project_contacts table
@@ -142,6 +146,10 @@ CREATE OR REPLACE TRIGGER "keep_project_contacts_created_at"
 -- A new row must carry the id worked out from its project and email, and a row
 -- keeps its id and project for good. Changing the email of a row is allowed and
 -- keeps the id.
+-- TODO: [CA-1177] after an email change, adding the old email again overwrites
+-- this row, because both have the same id. Solve this when the app gets an
+-- "Edit contact" screen.
+-- https://ripplearc.youtrack.cloud/issue/CA-1177
 CREATE OR REPLACE FUNCTION "public"."check_project_contact_identity"()
   RETURNS trigger
   LANGUAGE plpgsql
