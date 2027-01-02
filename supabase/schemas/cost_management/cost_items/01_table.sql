@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS "public"."cost_items" (
     "waste_percent" numeric(5,2),
     "quantity_provenance" "public"."quantity_provenance_enum",
     "calculator_formula" text,
+    "typed_search_name" text,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "deleted_at" timestamp with time zone

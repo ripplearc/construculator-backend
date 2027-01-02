@@ -47,6 +47,7 @@ The `cost_items` table stores individual line items within cost estimates. Each 
 - `waste_percent` - Waste allowance in percent (decimal 5,2), limited to 0 to 100 by `cost_items_waste_percent_range_check`. NULL means unset, which is different from an explicit 0
 - `quantity_provenance` - Enum: 'manual' or 'from_calculator'. Says where the quantity came from
 - `calculator_formula` - Text. The formula the calculator produced, shown as "From calculator - [formula]". The app clears it when the quantity is edited by hand
+- `typed_search_name` - Text. The name typed before a sample product was appended to `item_name`, such as `Interior paint` for `Interior paint · ProClassic`. The Sample rate note on the card names it. NULL when there is none; the app then uses `item_name`. The edit log leaves it out, because no screen shows it as a field
 
 ### Metadata
 - `created_at` - Creation timestamp
@@ -62,7 +63,7 @@ Three types of cost items are supported:
 - Physical products/supplies
 - Uses: `unit_price`, `quantity`, `unit_measurement`
 - Optional: `brand`, `product_link`
-- v2: `waste_percent`, `quantity_provenance`, `calculator_formula`, `rate_status`
+- v2: `waste_percent`, `quantity_provenance`, `calculator_formula`, `typed_search_name`, `rate_status`
 
 **Labor**:
 - Worker costs
@@ -136,7 +137,7 @@ Every write also needs `get_cost_estimations`, because the lookup of the parent 
 - Logs all field changes with old and new values
 - Uses single-pass jsonb aggregation for performance
 - Only logs when actual changes detected
-- Excludes metadata fields (id, created_at, etc.)
+- Excludes metadata fields (id, created_at, etc.) and `typed_search_name`
 - Stores changes in `editedFields` object with oldValue/newValue pairs
 
 ### `log_cost_item_removed()`
@@ -158,7 +159,7 @@ Every write also needs `get_cost_estimations`, because the lookup of the parent 
 
 3. `trigger_log_cost_item_edited` - AFTER UPDATE
    - Logs field changes when any tracked field is modified
-   - Tracks 26 fields: item_type, item_name, unit_price, quantity, unit_measurement, calculation, item_total_cost, currency, brand, product_link, description, all labor fields, all equipment fields, and all Material v2 fields
+   - Tracks 26 fields: item_type, item_name, unit_price, quantity, unit_measurement, calculation, item_total_cost, currency, brand, product_link, description, all labor fields, all equipment fields, and all Material v2 fields except `typed_search_name`
 
 4. `trigger_log_cost_item_removed` - AFTER UPDATE
    - Logs removal activity when item is soft deleted

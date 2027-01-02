@@ -18,6 +18,8 @@ EXECUTE FUNCTION "public"."log_cost_item_added"();
 -- NOTE: This WHEN clause must be kept in sync with the cost_items table schema.
 -- The function body uses jsonb_each() and will capture any field listed here;
 -- add new tracked columns to both this clause and the exclusion list in the function.
+-- typed_search_name is left out here and dropped in the function: no screen shows it
+-- as a field, so an edit log must not list it.
 CREATE OR REPLACE TRIGGER "trigger_log_cost_item_edited"
 AFTER UPDATE ON "public"."cost_items"
 FOR EACH ROW
