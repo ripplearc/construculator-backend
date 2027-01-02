@@ -1,5 +1,5 @@
 begin;
-select plan(66);
+select plan(71);
 
 SELECT has_column('public', 'cost_items', 'id', 'cost_items.id column exists');
 SELECT col_type_is('public', 'cost_items', 'id', 'uuid', 'cost_items.id is uuid');
@@ -41,6 +41,10 @@ SELECT col_type_is('public', 'cost_items', 'waste_percent', 'numeric(5,2)', 'cos
 SELECT col_type_is('public', 'cost_items', 'quantity_provenance', 'quantity_provenance_enum', 'cost_items.quantity_provenance is quantity_provenance_enum');
 SELECT col_type_is('public', 'cost_items', 'calculator_formula', 'text', 'cost_items.calculator_formula is text');
 SELECT enum_has_labels('public', 'quantity_provenance_enum', ARRAY['manual', 'from_calculator']);
+
+-- CA-1620: the name typed before a sample product was appended to item_name
+SELECT has_column('public', 'cost_items', 'typed_search_name', 'cost_items.typed_search_name column exists');
+SELECT col_type_is('public', 'cost_items', 'typed_search_name', 'text', 'cost_items.typed_search_name is text');
 
 DO $$
 DECLARE
@@ -191,6 +195,33 @@ SELECT throws_like(
      VALUES ('a50e8400-e29b-41d4-a716-446655440098', 'material', 'Bad label', 'fromCalculator', '{}', 10.00, 'USD') $$,
   '%quantity_provenance_enum%',
   'quantity_provenance rejects the camelCase label'
+);
+
+-- CA-1620: a material item round-trips the typed name, and a long one is kept whole
+INSERT INTO cost_items (
+  id, estimate_id, item_type, item_name, typed_search_name, calculation, item_total_cost, currency
+) VALUES
+  ('c50e8400-e29b-41d4-a716-446655440030', 'a50e8400-e29b-41d4-a716-446655440098', 'material',
+   'Interior paint · ProClassic', 'Interior paint', '{}', 171.60, 'USD'),
+  ('c50e8400-e29b-41d4-a716-446655440031', 'a50e8400-e29b-41d4-a716-446655440098', 'material',
+   'Long typed name', repeat('a', 300), '{}', 10.00, 'USD');
+
+SELECT is(
+  (SELECT typed_search_name FROM cost_items WHERE id = 'c50e8400-e29b-41d4-a716-446655440030'),
+  'Interior paint',
+  'Material item round-trips typed_search_name'
+);
+
+SELECT is(
+  (SELECT typed_search_name FROM cost_items WHERE id = 'c50e8400-e29b-41d4-a716-446655440031'),
+  repeat('a', 300),
+  'typed_search_name keeps a 300-character name whole'
+);
+
+SELECT is(
+  (SELECT typed_search_name FROM cost_items WHERE id = 'c50e8400-e29b-41d4-a716-446655440003'),
+  NULL,
+  'typed_search_name is NULL on an item saved without it'
 );
 
 -- CA-1182: waste_percent stays between 0 and 100

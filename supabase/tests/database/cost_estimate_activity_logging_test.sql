@@ -3,7 +3,7 @@
 -- Uses pgTAP framework for comprehensive testing
 
 begin;
-select plan(48);
+select plan(51);
 
 DO $$
 DECLARE
@@ -425,6 +425,69 @@ SELECT is(
   (SELECT (details->'editedFields'->'daily_rate'->>'newValue')::numeric FROM cost_estimate_logs WHERE estimate_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' AND activity = 'cost_item_edited' AND description = 'Cost item edited: Mini Excavator' LIMIT 1),
   160.00,
   'Cost item edited details contains new daily_rate'
+);
+
+-- =============================================================
+-- Test 9c: An edit log leaves out typed_search_name (CA-1620). The Logs
+-- screen lists every key of editedFields, and no screen shows the typed
+-- name as a field.
+-- =============================================================
+DO $$
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","app_metadata":{"internal_user_id":"11111111-1111-1111-1111-111111111111"}}', true);
+  INSERT INTO cost_items (
+    id, estimate_id, item_name, typed_search_name, item_type, calculation, item_total_cost, currency
+  ) VALUES (
+    'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid,
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid,
+    'Interior paint · ProClassic',
+    'Interior paint',
+    'material',
+    '{}'::jsonb,
+    171.60,
+    'USD'
+  );
+
+  UPDATE cost_items
+  SET item_name = 'Wall paint · ProClassic', typed_search_name = 'Wall paint'
+  WHERE id = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+END $$;
+
+SELECT is(
+  (SELECT details->'editedFields' FROM cost_estimate_logs WHERE estimate_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' AND activity = 'cost_item_edited' AND details->>'costItemId' = 'ffffffff-ffff-ffff-ffff-ffffffffffff'),
+  '{"item_name": {"oldValue": "Interior paint · ProClassic", "newValue": "Wall paint · ProClassic"}}'::jsonb,
+  'Editing item_name with typed_search_name logs only item_name'
+);
+
+DO $$
+BEGIN
+  UPDATE cost_items
+  SET typed_search_name = NULL
+  WHERE id = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+END $$;
+
+SELECT is(
+  (SELECT COUNT(*) FROM cost_estimate_logs WHERE estimate_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' AND activity = 'cost_item_edited' AND details->>'costItemId' = 'ffffffff-ffff-ffff-ffff-ffffffffffff'),
+  1::bigint,
+  'Editing only typed_search_name adds no log entry'
+);
+
+-- =============================================================
+-- Test 9d: An edit is logged for the internal_user_id in the token, with no
+-- lookup through users.credential_id
+-- =============================================================
+DO $$
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"app_metadata":{"internal_user_id":"11111111-1111-1111-1111-111111111111"}}', true);
+  UPDATE cost_items
+  SET item_name = 'Primer'
+  WHERE id = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+END $$;
+
+SELECT is(
+  (SELECT user_id FROM cost_estimate_logs WHERE estimate_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' AND activity = 'cost_item_edited' AND details->'editedFields'->'item_name'->>'newValue' = 'Primer'),
+  '11111111-1111-1111-1111-111111111111'::uuid,
+  'Cost item edit is logged for the internal_user_id in the token'
 );
 
 -- =============================================================
